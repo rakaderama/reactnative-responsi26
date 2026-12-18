@@ -1,0 +1,1653 @@
+
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Firebase a Leaflet Map</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css" />
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        #map {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Posisi kontrol zoom Leaflet */
+        .leaflet-top {
+            top: 62px;
+        }
+
+        .leaflet-popup-content {
+            width: 245px !important;
+            margin: 12px 14px;
+        }
+
+        .popup-title {
+            margin: 0 18px 6px 0;
+            font-size: 15px;
+            line-height: 1.3;
+            color: #0b2530;
+            overflow-wrap: break-word;
+        }
+
+        .popup-desc {
+            margin: 0 0 10px;
+            font-size: 12.5px;
+            line-height: 1.45;
+            color: #35464d;
+            overflow-wrap: break-word;
+        }
+
+        .popup-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        .route-action,
+        .google-maps-action,
+        .delete-action {
+            height: 36px;
+            padding: 0 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
+        .route-action {
+            flex: 1;
+            border: 0;
+            background: #087f82;
+            color: #fff;
+        }
+
+        .google-maps-action {
+            flex: 1;
+            border: 1px solid #087f82;
+            background: #fff;
+            color: #087f82;
+        }
+
+        .delete-action {
+            flex: 0 0 36px;
+            padding: 0;
+            border: 0;
+            background: #dc2626;
+            color: #fff;
+        }
+
+        .route-action:disabled,
+        .google-maps-action:disabled {
+            cursor: wait;
+            opacity: 0.65;
+        }
+
+        .route-status {
+            margin: 8px 0 0;
+            font-size: 12px;
+            line-height: 1.35;
+            overflow-wrap: break-word;
+        }
+
+        .route-status:empty {
+            display: none;
+        }
+
+        /* Kartu ringkasan rute */
+        .route-banner {
+            position: fixed;
+            left: 14px;
+            right: 14px;
+            bottom: 18px;
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px;
+            background: #ffffff;
+            border: 1px solid #dce6e9;
+            border-radius: 14px;
+            box-shadow: 0 6px 20px rgba(11, 37, 48, 0.2);
+            color: #0b2530;
+        }
+
+        .route-banner.visible {
+            display: flex;
+        }
+
+        .route-banner-info {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .route-banner-title {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #0b2530;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .route-banner-meta {
+            margin-top: 2px;
+            font-size: 12px;
+            color: #35464d;
+        }
+
+        .route-banner-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .banner-gmaps-btn {
+            height: 34px;
+            padding: 0 10px;
+            border: 0;
+            border-radius: 8px;
+            background: #087f82;
+            color: #fff;
+            font-size: 12px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+        }
+
+        .banner-gmaps-btn:disabled {
+            opacity: 0.65;
+            cursor: wait;
+        }
+
+        .clear-route-btn {
+            width: 34px;
+            height: 34px;
+            border: 0;
+            border-radius: 8px;
+            background: #eef3f5;
+            color: #0b2530;
+            font-size: 14px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        /* Legenda interaktif persebaran fasilitas */
+        .map-legend {
+            position: absolute;
+            top: 75px;
+            left: 12px;
+            z-index: 1000;
+            width: 170px;
+            padding: 12px;
+            background: #ffffff;
+            border: 1px solid #dce6e9;
+            border-radius: 12px;
+            box-shadow: 0 4px 14px rgba(11, 37, 48, 0.18);
+            color: #0b2530;
+        }
+
+        .map-legend-title {
+            margin: 0 0 9px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .map-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 7px 0;
+            cursor: pointer;
+            font-size: 12px;
+            user-select: none;
+        }
+
+        .map-legend-item input {
+            width: 15px;
+            height: 15px;
+            margin: 0;
+            accent-color: #087f82;
+            cursor: pointer;
+        }
+
+        .legend-symbol {
+            width: 11px;
+            height: 11px;
+            flex: 0 0 11px;
+            border-radius: 50%;
+        }
+
+        .legend-spbu {
+            background: #e53935;
+        }
+
+        .legend-charger {
+            background: #1976d2;
+        }
+
+        .user-location-div-icon {
+            background: transparent;
+            border: 0;
+        }
+
+        .user-location-marker {
+            display: flex;
+            width: 32px;
+            height: 32px;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            background: #2f6fed;
+            box-shadow: 0 0 0 5px rgba(47, 111, 237, 0.2), 0 2px 8px rgba(11, 37, 48, 0.35);
+            color: #ffffff;
+            font-size: 13px;
+        }
+
+        @media (max-width: 420px) {
+            .map-legend {
+                top: 72px;
+                left: 10px;
+                width: 155px;
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="map"></div>
+
+    <!-- Legenda persebaran fasilitas -->
+    <div class="map-legend" aria-label="Legenda persebaran fasilitas">
+
+        <div class="map-legend-title">
+            Legenda Persebaran
+        </div>
+
+        <label class="map-legend-item" for="toggle-spbu">
+            <input type="checkbox" id="toggle-spbu" checked>
+            <span class="legend-symbol legend-spbu"></span>
+            <span>SPBU</span>
+        </label>
+
+        <label class="map-legend-item" for="toggle-charger">
+            <input type="checkbox" id="toggle-charger" checked>
+            <span class="legend-symbol legend-charger"></span>
+            <span>Charger</span>
+        </label>
+
+    </div>
+
+    <!-- Kartu ringkasan rute -->
+    <div id="route-banner" class="route-banner" role="status" aria-live="polite">
+
+        <div class="route-banner-info">
+            <div id="route-banner-title" class="route-banner-title"></div>
+            <div id="route-banner-meta" class="route-banner-meta"></div>
+        </div>
+
+        <div class="route-banner-actions">
+
+            <button type="button" id="banner-gmaps-btn" class="banner-gmaps-btn">
+                <i class="fa-solid fa-diamond-turn-right"></i> Maps
+            </button>
+
+            <button
+                type="button"
+                id="clear-route-btn"
+                class="clear-route-btn"
+                title="Hapus rute"
+                aria-label="Hapus rute"
+            >
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.6.8/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.6.8/firebase-database.js"></script>
+
+    <script>
+
+        // ==========================================
+        // 1. KONFIGURASI FIREBASE
+        // ==========================================
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAFnyq-_xDVpyFWej4RMP2_zGfDtryVHyU",
+            authDomain: "pgpbl2026-2ecb2.firebaseapp.com",
+            databaseURL: "https://pgpbl2026-2ecb2-default-rtdb.firebaseio.com",
+            projectId: "pgpbl2026-2ecb2",
+            storageBucket: "pgpbl2026-2ecb2.firebasestorage.app",
+            messagingSenderId: "1098982544595",
+            appId: "1:1098982544595:web:3647cf9d9624e430d57026"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+
+        const database = firebase.database();
+
+
+        // ==========================================
+        // 2. INISIALISASI PETA
+        // ==========================================
+
+        const map = L.map('map').setView([-7.7956, 110.3695], 13);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution:
+                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+
+        // ==========================================
+        // 3. PEMBUATAN LAYER PETA
+        // ==========================================
+
+        // Layer utama seluruh titik lokasi.
+        const pointsLayer = L.layerGroup().addTo(map);
+
+        // Sub-layer berdasarkan kategori.
+        const spbuLayer = L.layerGroup();
+        const chargerLayer = L.layerGroup();
+        const otherPointsLayer = L.layerGroup();
+
+        // Memasukkan sub-layer ke layer utama.
+        pointsLayer.addLayer(spbuLayer);
+        pointsLayer.addLayer(chargerLayer);
+        pointsLayer.addLayer(otherPointsLayer);
+
+        // Layer rute.
+        const routeLayer = L.layerGroup().addTo(map);
+
+        // Penyimpanan data lokasi dan marker.
+        const pointsByKey = new Map();
+        const markersByKey = new Map();
+
+        map.getContainer().addEventListener('click', (event) => {
+
+            const target = event.target;
+
+            if (!(target instanceof Element)) return;
+
+            const routeButton = target.closest('[data-route-key]');
+            const googleMapsButton =
+                target.closest('[data-google-route-key]');
+            const deleteButton = target.closest('[data-delete-key]');
+
+            if (routeButton) {
+
+                showRoute(routeButton.dataset.routeKey, routeButton);
+
+            } else if (googleMapsButton) {
+
+                openDirectionsInGoogleMaps(
+                    googleMapsButton.dataset.googleRouteKey,
+                    googleMapsButton
+                );
+
+            } else if (deleteButton) {
+
+                deletePoint(deleteButton.dataset.deleteKey);
+
+            }
+
+        }, true);
+
+        // Status visibilitas awal.
+        let showSPBU = true;
+        let showCharger = true;
+
+
+        // ==========================================
+        // 4. PENGATURAN LEGENDA
+        // ==========================================
+
+        function setPointLayerVisibility(layer, visible) {
+
+            if (visible) {
+
+                if (!pointsLayer.hasLayer(layer)) {
+                    pointsLayer.addLayer(layer);
+                }
+
+            } else {
+
+                if (pointsLayer.hasLayer(layer)) {
+                    pointsLayer.removeLayer(layer);
+                }
+
+            }
+        }
+
+        const toggleSPBU = document.getElementById('toggle-spbu');
+        const toggleCharger = document.getElementById('toggle-charger');
+
+        // Mengatur tampilan SPBU.
+        toggleSPBU.addEventListener('change', (event) => {
+
+            showSPBU = event.target.checked;
+
+            setPointLayerVisibility(spbuLayer, showSPBU);
+
+        });
+
+        // Mengatur tampilan charger.
+        toggleCharger.addEventListener('change', (event) => {
+
+            showCharger = event.target.checked;
+
+            setPointLayerVisibility(chargerLayer, showCharger);
+
+        });
+
+
+        // ==========================================
+        // 5. KLASIFIKASI KATEGORI LOKASI
+        // ==========================================
+
+        function getPointCategory(point) {
+
+            const rawCategory =
+                point.category ??
+                point.type ??
+                point.jenis ??
+                point.kategori ??
+                point.facilityType ??
+                '';
+
+            return String(rawCategory).trim().toLowerCase();
+        }
+
+        function getTargetLayer(point) {
+
+            const category = getPointCategory(point);
+
+            // Kategori SPBU.
+            if (
+                category === 'spbu' ||
+                category.includes('stasiun pengisian bahan bakar')
+            ) {
+                return spbuLayer;
+            }
+
+            // Kategori charger / SPKLU.
+            if (
+                category === 'charger' ||
+                category === 'ev charger' ||
+                category === 'charging station' ||
+                category === 'spklu' ||
+                category.includes('kendaraan listrik') ||
+                category.includes('pengisian listrik')
+            ) {
+                return chargerLayer;
+            }
+
+            // Lokasi yang tidak termasuk kedua kategori.
+            return otherPointsLayer;
+        }
+
+
+        // ==========================================
+        // 6. ELEMEN KARTU RUTE
+        // ==========================================
+
+        const routeBanner = document.getElementById('route-banner');
+        const routeBannerTitle = document.getElementById('route-banner-title');
+        const routeBannerMeta = document.getElementById('route-banner-meta');
+        const bannerGmapsBtn = document.getElementById('banner-gmaps-btn');
+        const clearRouteBtn = document.getElementById('clear-route-btn');
+
+        let userMarker = null;
+        let routeAnimationFrame = null;
+        let activeRouteKey = null;
+        let pendingRouteKey = null;
+
+
+        // ==========================================
+        // 7. FUNGSI MENGHAPUS RUTE
+        // ==========================================
+
+        function clearRoute() {
+
+            if (routeAnimationFrame !== null) {
+
+                cancelAnimationFrame(routeAnimationFrame);
+
+                routeAnimationFrame = null;
+            }
+
+            activeRouteKey = null;
+
+            routeLayer.clearLayers();
+
+            routeBanner.classList.remove('visible');
+
+            routeBannerTitle.textContent = '';
+            routeBannerMeta.textContent = '';
+        }
+
+
+        // ==========================================
+        // 8. NAVIGASI MENUJU LOKASI
+        // ==========================================
+
+        function routeToPlace(key) {
+
+            if (typeof key !== 'string') return;
+
+            pendingRouteKey = key;
+
+            const marker = markersByKey.get(key);
+
+            if (marker) marker.openPopup();
+        }
+
+        window.routeToPlace = routeToPlace;
+
+        const initialRouteId =
+            new URLSearchParams(window.location.search).get('targetId');
+
+        if (initialRouteId) {
+            routeToPlace(initialRouteId);
+        }
+
+        clearRouteBtn.addEventListener('click', clearRoute);
+
+        bannerGmapsBtn.addEventListener('click', () => {
+
+            if (!activeRouteKey) return;
+
+            openDirectionsInGoogleMaps(
+                activeRouteKey,
+                bannerGmapsBtn,
+                true
+            );
+
+        });
+
+
+        // ==========================================
+        // 9. MENGAMBIL DATA FIREBASE
+        // ==========================================
+
+        const pointsRef = database.ref("/points");
+
+        pointsRef.on('value', (e) => {
+
+            const data = e.val();
+
+            // Membersihkan isi setiap sub-layer.
+            // Layer utama tetap dipertahankan.
+            spbuLayer.clearLayers();
+            chargerLayer.clearLayers();
+            otherPointsLayer.clearLayers();
+
+            pointsByKey.clear();
+            markersByKey.clear();
+
+            clearRoute();
+
+            if (!data || typeof data !== 'object') return;
+
+
+            // ==========================================
+            // 10. MEMPROSES SETIAP TITIK LOKASI
+            // ==========================================
+
+            Object.keys(data).forEach((key) => {
+
+                const point = data[key];
+
+                if (
+                    !point ||
+                    typeof point.coordinates !== 'string'
+                ) return;
+
+                const coordinates = point.coordinates
+                    .split(",")
+                    .map(Number);
+
+                // Validasi koordinat.
+                if (
+                    coordinates.length !== 2 ||
+                    !coordinates.every(Number.isFinite) ||
+                    Math.abs(coordinates[0]) > 90 ||
+                    Math.abs(coordinates[1]) > 180
+                ) return;
+
+
+                // Informasi lokasi.
+                const name = escapeHtml(point.name || 'Lokasi');
+
+                const description =
+                    escapeHtml(point.description || '');
+
+                const accuration =
+                    escapeHtml(point.accuration || 'Belum tersedia');
+
+                const safeKey = encodeURIComponent(key);
+
+                const statusId = `route-status-${safeKey}`;
+
+
+                // Menyimpan informasi lokasi.
+                pointsByKey.set(key, {
+
+                    name: point.name || 'Lokasi',
+
+                    latitude: coordinates[0],
+
+                    longitude: coordinates[1],
+
+                });
+
+
+                // ==========================================
+                // 11. MEMASUKKAN MARKER SESUAI KATEGORI
+                // ==========================================
+
+                const targetLayer = getTargetLayer(point);
+
+                const markerColor = targetLayer === spbuLayer
+                    ? '#e53935'
+                    : targetLayer === chargerLayer
+                        ? '#1976d2'
+                        : '#64748b';
+
+                const marker = L.circleMarker(coordinates, {
+                    radius: 8,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: markerColor,
+                    fillOpacity: 1,
+                })
+                    .addTo(targetLayer);
+
+                markersByKey.set(key, marker);
+
+
+                // ==========================================
+                // 12. POPUP INFORMASI LOKASI
+                // ==========================================
+
+                const popup = `
+                    <div>
+
+                        <h2 class="popup-title">
+                            ${name}
+                        </h2>
+
+                        <p class="popup-desc">
+
+                            ${description || 'Tidak ada deskripsi.'}<br>
+
+                            <strong>Koordinat:</strong>
+                            ${coordinates.join(', ')}<br>
+
+                            <strong>Akurasi:</strong>
+                            ${accuration}
+
+                        </p>
+
+                        <div class="popup-actions">
+
+                            <button
+                                type="button"
+                                class="route-action"
+                                data-route-key="${escapeHtml(key)}"
+                            >
+                                <i class="fa-solid fa-route"></i>
+                                Rute
+                            </button>
+
+                            <button
+                                type="button"
+                                class="google-maps-action"
+                                data-google-route-key="${escapeHtml(key)}"
+                            >
+                                <i class="fa-solid fa-diamond-turn-right"></i>
+                                Google Maps
+                            </button>
+
+                            <button
+                                type="button"
+                                class="delete-action"
+                                data-delete-key="${escapeHtml(key)}"
+                                title="Hapus data"
+                            >
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+
+                        </div>
+
+                        <p
+                            class="route-status"
+                            id="${statusId}"
+                            aria-live="polite"
+                        ></p>
+
+                    </div>
+                `;
+
+
+                // Menghubungkan popup ke marker.
+                marker.bindPopup(popup, {
+
+                    maxWidth: 275,
+
+                    autoPanPaddingTopLeft: [16, 130],
+
+                    autoPanPaddingBottomRight: [16, 40],
+
+                    autoClose: true,
+
+                    closeOnClick: false,
+
+                });
+
+                marker.on('click', () => marker.openPopup());
+
+
+                // ==========================================
+                // 13. EVENT POPUP
+                // ==========================================
+
+                marker.on('popupopen', () => {
+
+                    if (pendingRouteKey === key) {
+
+                        pendingRouteKey = null;
+
+                        showRoute(key);
+
+                    }
+
+                });
+
+            });
+
+
+            // Membuka lokasi tujuan jika terdapat targetId.
+            if (
+                pendingRouteKey &&
+                markersByKey.has(pendingRouteKey)
+            ) {
+
+                routeToPlace(pendingRouteKey);
+
+            }
+
+        }, (errorObject) => {
+
+            console.error(
+                "The read failed: " + errorObject.name
+            );
+
+        });
+
+
+        // ==========================================
+        // 14. STATUS RUTE
+        // ==========================================
+
+        function setRouteStatus(
+            key,
+            message,
+            isError = false
+        ) {
+
+            const status = document.getElementById(
+                `route-status-${encodeURIComponent(key)}`
+            );
+
+            if (!status) return;
+
+            status.textContent = message;
+
+            status.style.color = isError
+                ? '#b54743'
+                : '#35464d';
+
+        }
+
+
+        // ==========================================
+        // 15. MENGAMBIL POSISI PENGGUNA
+        // ==========================================
+
+        function getCurrentPosition(timeoutMs = 12000) {
+
+            return new Promise((resolve, reject) => {
+
+                if (!navigator.geolocation) {
+
+                    reject(
+                        new Error(
+                            'Perangkat tidak mendukung layanan lokasi.'
+                        )
+                    );
+
+                    return;
+                }
+
+                navigator.geolocation.getCurrentPosition(
+
+                    ({ coords }) => {
+
+                        if (
+                            !Number.isFinite(coords.latitude) ||
+                            !Number.isFinite(coords.longitude)
+                        ) {
+
+                            reject(
+                                new Error(
+                                    'Posisi pengguna tidak valid.'
+                                )
+                            );
+
+                            return;
+                        }
+
+                        resolve({
+
+                            latitude: coords.latitude,
+
+                            longitude: coords.longitude,
+
+                        });
+
+                    },
+
+                    (error) => {
+
+                        const message = error.code === 1
+
+                            ? 'Izin lokasi ditolak. Aktifkan izin GPS untuk menampilkan rute di peta.'
+
+                            : error.code === 3
+
+                                ? 'Waktu pengambilan lokasi habis. Coba lagi.'
+
+                                : 'Lokasi pengguna tidak dapat ditemukan.';
+
+                        reject(new Error(message));
+
+                    },
+
+                    {
+                        enableHighAccuracy: true,
+                        timeout: timeoutMs,
+                        maximumAge: 60000
+                    }
+
+                );
+
+            });
+
+        }
+
+
+        // ==========================================
+        // 16. MEMBUAT RUTE DENGAN OSRM
+        // ==========================================
+
+        async function showRoute(key, button = null) {
+
+            const destination = pointsByKey.get(key);
+
+            if (!destination) return;
+
+            if (button) button.disabled = true;
+
+            if (button) {
+                button.innerHTML =
+                    '<i class="fa-solid fa-spinner fa-spin"></i> Memuat...';
+            }
+
+            setRouteStatus(
+                key,
+                'Mengambil lokasi Anda...'
+            );
+
+            try {
+
+                const origin = await getCurrentPosition();
+
+
+                // Marker posisi pengguna.
+                if (userMarker) {
+
+                    userMarker.setLatLng([
+                        origin.latitude,
+                        origin.longitude
+                    ]);
+
+                } else {
+
+                    userMarker = L.marker(
+                        [
+                            origin.latitude,
+                            origin.longitude
+                        ],
+                        {
+                            icon: L.divIcon({
+                                className: 'user-location-div-icon',
+                                html: '<span class="user-location-marker"><i class="fa-solid fa-user" aria-hidden="true"></i></span>',
+                                iconSize: [32, 32],
+                                iconAnchor: [16, 16],
+                            }),
+                        }
+                    ).addTo(map).bindPopup('Lokasi Anda');
+
+                }
+
+
+                setRouteStatus(
+                    key,
+                    'Menghitung rute jalan...'
+                );
+
+
+                // URL layanan OSRM.
+                const url =
+                    `https://router.project-osrm.org/route/v1/driving/` +
+                    `${origin.longitude},${origin.latitude};` +
+                    `${destination.longitude},${destination.latitude}` +
+                    '?overview=full&geometries=geojson';
+
+
+                const response = await fetch(url);
+
+                if (!response.ok) {
+
+                    throw new Error(
+                        'Layanan rute tidak merespons. Coba lagi.'
+                    );
+
+                }
+
+                const data = await response.json();
+
+                const route =
+                    data && Array.isArray(data.routes)
+                        ? data.routes[0]
+                        : null;
+
+                const routeCoordinates =
+                    route &&
+                    route.geometry &&
+                    route.geometry.coordinates;
+
+                if (
+                    !Array.isArray(routeCoordinates) ||
+                    routeCoordinates.length < 2
+                ) {
+
+                    throw new Error(
+                        'Rute ke lokasi ini tidak ditemukan.'
+                    );
+
+                }
+
+
+                // Mengubah urutan koordinat GeoJSON.
+                const path = routeCoordinates.map(
+                    ([longitude, latitude]) => [
+                        latitude,
+                        longitude
+                    ]
+                );
+
+
+                clearRoute();
+
+                activeRouteKey = key;
+
+                // Menutup popup sebelum menampilkan rute.
+                map.closePopup();
+
+
+                // Membuat garis rute.
+                const routeLine = L.polyline(
+                    path.slice(0, 2),
+                    {
+                        color: '#087f82',
+                        weight: 6,
+                        opacity: 0.9,
+                    }
+                ).addTo(routeLayer);
+
+
+                // Menyesuaikan tampilan peta.
+                map.fitBounds(
+                    L.latLngBounds(path),
+                    {
+                        paddingTopLeft: [52, 130],
+                        paddingBottomRight: [52, 115],
+                    }
+                );
+
+
+                // ==========================================
+                // ANIMASI GARIS RUTE
+                // ==========================================
+
+                const animationStartedAt = performance.now();
+
+                const animationDuration = 1200;
+
+                const animateRoute = (timestamp) => {
+
+                    const progress = Math.min(
+                        (timestamp - animationStartedAt) /
+                            animationDuration,
+                        1
+                    );
+
+                    const visibleCount = Math.max(
+                        2,
+                        Math.ceil(path.length * progress)
+                    );
+
+                    routeLine.setLatLngs(
+                        path.slice(0, visibleCount)
+                    );
+
+                    if (progress < 1) {
+
+                        routeAnimationFrame =
+                            requestAnimationFrame(animateRoute);
+
+                    } else {
+
+                        routeAnimationFrame = null;
+
+                    }
+
+                };
+
+                routeAnimationFrame =
+                    requestAnimationFrame(animateRoute);
+
+
+                // Informasi jarak dan waktu.
+                const distanceKm =
+                    (route.distance / 1000).toFixed(1);
+
+                const durationMin =
+                    Math.max(
+                        1,
+                        Math.round(route.duration / 60)
+                    );
+
+
+                routeBannerTitle.textContent =
+                    `Ke ${destination.name}`;
+
+                routeBannerMeta.textContent =
+                    `${distanceKm} km • sekitar ${durationMin} menit`;
+
+                routeBanner.classList.add('visible');
+
+
+            } catch (error) {
+
+                const message = error instanceof Error
+                    ? error.message
+                    : 'Gagal membuat rute. Coba lagi.';
+
+                setRouteStatus(key, message, true);
+
+                console.error(
+                    'Gagal membuat rute:',
+                    error
+                );
+
+            } finally {
+
+                if (button) {
+                    button.disabled = false;
+                    button.innerHTML =
+                        '<i class="fa-solid fa-route"></i> Rute';
+                }
+
+            }
+
+        }
+
+
+        // ==========================================
+        // 17. MEMBUKA GOOGLE MAPS
+        // ==========================================
+
+        function openDirectionsInGoogleMaps(
+            key,
+            button,
+            fromBanner = false
+        ) {
+
+            const destination = pointsByKey.get(key);
+
+            if (!destination || !button) return;
+
+            const nativeBridge = window.ReactNativeWebView;
+
+            const isNativeWebView =
+                nativeBridge &&
+                typeof nativeBridge.postMessage === 'function';
+
+            const url =
+                'https://www.google.com/maps/dir/?api=1' +
+                `&destination=${destination.latitude},${destination.longitude}` +
+                '&travelmode=driving';
+
+
+            if (isNativeWebView) {
+
+                nativeBridge.postMessage(
+                    JSON.stringify({
+                        type: 'open',
+                        url
+                    })
+                );
+
+            } else {
+
+                const openWindow =
+                    window.parent !== window
+                        ? window.parent.open.bind(window.parent)
+                        : window.open.bind(window);
+                const routeTab = openWindow(url, '_blank');
+
+                if (!routeTab) {
+
+                    if (window.parent !== window) {
+
+                        window.parent.location.assign(url);
+                        return;
+
+                    }
+
+                    if (!fromBanner) {
+
+                        setRouteStatus(
+                            key,
+                            'Pop-up diblokir browser. Izinkan pop-up lalu coba lagi.',
+                            true
+                        );
+
+                    }
+
+                    return;
+                }
+
+                routeTab.opener = null;
+
+            }
+
+
+            if (!fromBanner) {
+
+                setRouteStatus(
+                    key,
+                    'Membuka petunjuk arah di Google Maps...'
+                );
+
+            }
+
+        }
+
+
+        // ==========================================
+        // 18. ESCAPE HTML
+        // ==========================================
+
+        function escapeHtml(value) {
+
+            return String(value).replace(
+                /[&<>"']/g,
+                (character) => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                })[character]
+            );
+
+        }
+
+
+        // ==========================================
+        // 19. MENGHAPUS DATA LOKASI
+        // ==========================================
+
+        async function deletePoint(key) {
+
+            if (!confirm("Yakin akan menghapus point ini?")) return;
+
+            try {
+
+                await pointsRef.child(key).remove();
+
+            } catch (error) {
+
+                const message = error instanceof Error
+                    ? error.message
+                    : 'Terjadi kesalahan yang tidak diketahui.';
+
+                console.error("The delete failed:", error);
+                setRouteStatus(
+                    key,
+                    `Gagal menghapus data: ${message}`,
+                    true
+                );
+
+            }
+
+        }
+
+
+        // ==========================================
+        // 20. PENCARIAN SPBU DAN CHARGER TERDEKAT
+        // ==========================================
+
+        // Layer fasilitas dari OpenStreetMap.
+        const nearbyFacilitiesLayer = L.layerGroup().addTo(map);
+        let nearbyUserMarker = null;
+        let nearbySearchInProgress = false;
+
+        function postMapMessage(message) {
+            const nativeBridge = window.ReactNativeWebView;
+
+            if (
+                nativeBridge &&
+                typeof nativeBridge.postMessage === 'function'
+            ) {
+                nativeBridge.postMessage(JSON.stringify(message));
+                return;
+            }
+
+            if (window.parent !== window) {
+                window.parent.postMessage(JSON.stringify(message), '*');
+            }
+        }
+
+        // Fungsi dipanggil dari tombol React Native.
+        window.findNearbyFacilities = async function (radiusKm = 5) {
+            if (nearbySearchInProgress) return;
+
+            nearbySearchInProgress = true;
+            nearbyFacilitiesLayer.clearLayers();
+
+            try {
+                const requestedRadius = Number(radiusKm);
+                const validRadius = Number.isFinite(requestedRadius)
+                    ? Math.min(50, Math.max(1, requestedRadius))
+                    : 5;
+
+                // Mengambil koordinat GPS pengguna.
+                const origin = await getCurrentPosition();
+
+                if (nearbyUserMarker) {
+                    nearbyUserMarker.setLatLng([
+                        origin.latitude,
+                        origin.longitude
+                    ]);
+                } else {
+                    nearbyUserMarker = L.marker(
+                        [origin.latitude, origin.longitude],
+                        {
+                            icon: L.divIcon({
+                                className: 'user-location-div-icon',
+                                html: '<span class="user-location-marker"><i class="fa-solid fa-user" aria-hidden="true"></i></span>',
+                                iconSize: [32, 32],
+                                iconAnchor: [16, 16]
+                            })
+                        }
+                    ).addTo(map).bindPopup('Lokasi Anda');
+                }
+
+                nearbyUserMarker.addTo(map);
+
+                const radiusMeters = validRadius * 1000;
+                const radiusText = `${validRadius} km`;
+                const lat = origin.latitude;
+                const lon = origin.longitude;
+
+                // Query SPBU dan charger OpenStreetMap.
+                const query = `
+                    [out:json][timeout:25];
+                    (
+                      node["amenity"="fuel"](around:${radiusMeters},${lat},${lon});
+                      way["amenity"="fuel"](around:${radiusMeters},${lat},${lon});
+                      relation["amenity"="fuel"](around:${radiusMeters},${lat},${lon});
+
+                      node["amenity"="charging_station"](around:${radiusMeters},${lat},${lon});
+                      way["amenity"="charging_station"](around:${radiusMeters},${lat},${lon});
+                      relation["amenity"="charging_station"](around:${radiusMeters},${lat},${lon});
+                    );
+                    out center;
+                `;
+
+                // Endpoint alternatif jika layanan pertama gagal.
+                const endpoints = [
+                    'https://overpass-api.de/api/interpreter',
+                    'https://overpass.kumi.systems/api/interpreter'
+                ];
+
+                let response = null;
+                let lastError = null;
+
+                for (const endpoint of endpoints) {
+                    try {
+                        response = await fetch(endpoint, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/x-www-form-urlencoded'
+                            },
+                            body: 'data=' + encodeURIComponent(query)
+                        });
+
+                        if (response.ok) break;
+
+                        lastError = new Error(
+                            'Layanan pencarian fasilitas sedang tidak tersedia.'
+                        );
+
+                        response = null;
+                    } catch (error) {
+                        lastError = error;
+                        response = null;
+                    }
+                }
+
+                if (!response) {
+                    throw lastError ||
+                        new Error('Gagal menghubungi OpenStreetMap.');
+                }
+
+                const result = await response.json();
+
+                const elements = Array.isArray(result.elements)
+                    ? result.elements
+                    : [];
+
+                const nearbyPoints = [];
+
+                // Membuat marker setiap fasilitas.
+                elements.forEach((item) => {
+                    const latitude = Number(
+                        item.lat ?? item.center?.lat
+                    );
+
+                    const longitude = Number(
+                        item.lon ?? item.center?.lon
+                    );
+
+                    if (
+                        !Number.isFinite(latitude) ||
+                        !Number.isFinite(longitude)
+                    ) {
+                        return;
+                    }
+
+                    const tags = item.tags || {};
+
+                    const isCharger =
+                        tags.amenity === 'charging_station';
+
+                    const category = isCharger
+                        ? 'Charger'
+                        : 'SPBU';
+
+                    const name = tags.name || (
+                        isCharger
+                            ? 'Stasiun Pengisian Kendaraan Listrik'
+                            : 'SPBU'
+                    );
+
+                    // Menghitung jarak dari GPS pengguna.
+                    const distanceMeters = map.distance(
+                        [lat, lon],
+                        [latitude, longitude]
+                    );
+
+                    const distanceText = distanceMeters >= 1000
+                        ? (distanceMeters / 1000).toFixed(2) + ' km'
+                        : Math.round(distanceMeters) + ' m';
+
+                    // SPBU merah, charger biru.
+                    const color = isCharger
+                        ? '#1976d2'
+                        : '#e53935';
+
+                    const marker = L.circleMarker(
+                        [latitude, longitude],
+                        {
+                            radius: 9,
+                            color: '#ffffff',
+                            weight: 2,
+                            fillColor: color,
+                            fillOpacity: 1
+                        }
+                    ).addTo(nearbyFacilitiesLayer);
+
+                    // Informasi popup.
+                    const safeName = escapeHtml(name);
+                    const safeCategory = escapeHtml(category);
+                    const safeDistance = escapeHtml(distanceText);
+                    const safeOperator = escapeHtml(
+                        tags.operator || 'Tidak tersedia'
+                    );
+
+                    const safeAddress = escapeHtml(
+                        [
+                            tags['addr:street'],
+                            tags['addr:city']
+                        ].filter(Boolean).join(', ') ||
+                        'Alamat tidak tersedia'
+                    );
+
+                    const popup = `
+                        <div>
+                            <h2 class="popup-title">
+                                ${safeName}
+                            </h2>
+
+                            <p class="popup-desc">
+                                <strong>Kategori:</strong> ${safeCategory}<br>
+                                <strong>Jarak dari Anda:</strong> ${safeDistance}<br>
+                                <strong>Operator:</strong> ${safeOperator}<br>
+                                <strong>Alamat:</strong> ${safeAddress}
+                            </p>
+
+                            <div class="popup-actions">
+                                <button
+                                    type="button"
+                                    class="google-maps-action"
+                                    data-nearby-google-lat="${latitude}"
+                                    data-nearby-google-lon="${longitude}"
+                                >
+                                    <i class="fa-solid fa-diamond-turn-right"></i>
+                                    Navigasi Google Maps
+                                </button>
+                            </div>
+                        </div>
+                    `;
+
+                    marker.bindPopup(popup, {
+                        maxWidth: 275,
+                        autoPanPaddingTopLeft: [16, 130],
+                        autoPanPaddingBottomRight: [16, 40]
+                    });
+
+                    nearbyPoints.push({
+                        marker,
+                        distance: distanceMeters,
+                        latitude,
+                        longitude,
+                        name,
+                        category
+                    });
+                });
+
+                // Jika tidak ditemukan fasilitas.
+                if (nearbyPoints.length === 0) {
+                    postMapMessage({
+                        type: 'nearby-result',
+                        message:
+                            `Tidak ditemukan SPBU atau charger dalam radius ${radiusText}. Coba perluas pencarian.`
+                    });
+
+                    map.setView([lat, lon], 15);
+                    return;
+                }
+
+                // Mengurutkan fasilitas dari yang terdekat.
+                nearbyPoints.sort(
+                    (a, b) => a.distance - b.distance
+                );
+
+                // Menampilkan GPS pengguna dan seluruh hasil.
+                const bounds = L.latLngBounds([
+                    [lat, lon],
+                    ...nearbyPoints.map((point) => [
+                        point.latitude,
+                        point.longitude
+                    ])
+                ]);
+
+                map.fitBounds(bounds, {
+                    paddingTopLeft: [40, 130],
+                    paddingBottomRight: [40, 50],
+                    maxZoom: 16
+                });
+
+                // Informasi fasilitas terdekat.
+                const nearest = nearbyPoints[0];
+
+                const nearestDistance = nearest.distance >= 1000
+                    ? (nearest.distance / 1000).toFixed(2) + ' km'
+                    : Math.round(nearest.distance) + ' m';
+
+                nearest.marker.openPopup();
+
+                postMapMessage({
+                    type: 'nearby-result',
+                    message:
+                        `${nearest.category} terdekat: ${nearest.name}, berjarak ${nearestDistance} dari lokasi Anda. Ditemukan ${nearbyPoints.length} fasilitas dalam radius ${radiusText}.`
+                });
+
+            } catch (error) {
+                const message = error instanceof Error
+                    ? error.message
+                    : 'Pencarian SPBU dan charger gagal.';
+
+                postMapMessage({
+                    type: 'error',
+                    message
+                });
+
+                console.error(
+                    'Pencarian fasilitas terdekat gagal:',
+                    error
+                );
+
+            } finally {
+                nearbySearchInProgress = false;
+            }
+        };
+
+        window.addEventListener('message', (event) => {
+            if (
+                event.data &&
+                event.data.type === 'find-nearby'
+            ) {
+                window.findNearbyFacilities(event.data.radiusKm);
+            }
+        });
+
+        // Navigasi Google Maps dari popup fasilitas.
+        map.getContainer().addEventListener('click', (event) => {
+            const target = event.target;
+
+            if (!(target instanceof Element)) return;
+
+            const nearbyButton = target.closest(
+                '[data-nearby-google-lat]'
+            );
+
+            if (!nearbyButton) return;
+
+            const latitude = Number(
+                nearbyButton.dataset.nearbyGoogleLat
+            );
+
+            const longitude = Number(
+                nearbyButton.dataset.nearbyGoogleLon
+            );
+
+            if (
+                !Number.isFinite(latitude) ||
+                !Number.isFinite(longitude)
+            ) return;
+
+            const url =
+                'https://www.google.com/maps/dir/?api=1' +
+                `&destination=${latitude},${longitude}` +
+                '&travelmode=driving';
+
+            window.ReactNativeWebView?.postMessage(
+                JSON.stringify({
+                    type: 'open',
+                    url
+                })
+            );
+        }, true);
+
+    </script>
+
+</body>
+</html>

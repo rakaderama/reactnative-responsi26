@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <title>Pilih titik lokasi</title>
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    >
+    <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+        }
+
+        #map {
+            background: #e8eef0;
+        }
+
+        .instruction {
+            position: absolute;
+            z-index: 1000;
+            top: 12px;
+            left: 50%;
+            width: max-content;
+            max-width: calc(100% - 32px);
+            padding: 10px 14px;
+            transform: translateX(-50%);
+            border-radius: 12px;
+            background: #fff;
+            color: #26343b;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+            font-size: 13px;
+            text-align: center;
+        }
+
+        .selection {
+            position: absolute;
+            z-index: 1000;
+            right: 12px;
+            bottom: 20px;
+            left: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px;
+            border-radius: 16px;
+            background: #fff;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        #coordinates {
+            flex: 1;
+            color: #35464d;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        #confirm {
+            min-height: 42px;
+            padding: 0 16px;
+            border: 0;
+            border-radius: 12px;
+            background: #087f82;
+            color: #fff;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        #confirm:disabled {
+            background: #9aa7ad;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div class="instruction">Geser peta, lalu ketuk lokasi yang ingin dipilih.</div>
+    <div class="selection">
+        <div id="coordinates">Belum ada titik dipilih</div>
+        <button id="confirm" type="button" disabled>Gunakan titik</button>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const map = L.map('map').setView([-7.7956, 110.3695], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        }).addTo(map);
+
+        const coordinatesLabel = document.getElementById('coordinates');
+        const confirmButton = document.getElementById('confirm');
+        let selectedCoordinates = null;
+        let selectedMarker = null;
+
+        function updateSelection(position) {
+            selectedCoordinates = {
+                latitude: position.lat,
+                longitude: position.lng,
+            };
+            coordinatesLabel.textContent =
+                `${position.lat.toFixed(6)}, ${position.lng.toFixed(6)}`;
+            confirmButton.disabled = false;
+        }
+
+        function placeMarker(position) {
+            if (selectedMarker) {
+                selectedMarker.setLatLng(position);
+            } else {
+                selectedMarker = L.marker(position, { draggable: true }).addTo(map);
+                selectedMarker.on('dragend', (event) => {
+                    updateSelection(event.target.getLatLng());
+                });
+            }
+            updateSelection(position);
+        }
+
+        map.on('click', (event) => placeMarker(event.latlng));
+        confirmButton.addEventListener('click', () => {
+            if (!selectedCoordinates) return;
+            const message = JSON.stringify({
+                type: 'locationSelected',
+                ...selectedCoordinates,
+            });
+            if (window.ReactNativeWebView) {
+                window.ReactNativeWebView.postMessage(message);
+            } else {
+                window.parent.postMessage(message, '*');
+            }
+        });
+    </script>
+</body>
+</html>

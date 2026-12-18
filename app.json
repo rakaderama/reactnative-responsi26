@@ -1,4 +1,21 @@
 {
   "name": "reactnative2026",
-  "displayName": "reactnative2026"
+  "displayName": "reactnative2026",
+  "scheme": "reactnative2026",
+  "extra": {
+    "router": {
+      "root": "src/app"
+    }
+  },
+  "plugins": [
+    "expo-router",
+    "expo-splash-screen",
+    [
+      "expo-location",
+      {
+        "locationWhenInUsePermission": "Izinkan $(PRODUCT_NAME) menggunakan lokasi Anda untuk menampilkan posisi dan membuat rute."
+      }
+    ],
+    "expo-font"
+  ]
 }
